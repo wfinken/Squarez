@@ -1,0 +1,10 @@
+name = "squarez"
+compatibility_date = "2024-09-23"
+
+[[routes]]
+pattern = "squarez.williamfinken.com"
+custom_domain = true
+
+[assets]
+directory = "."
+binding = "ASSETS"
