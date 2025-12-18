@@ -1,0 +1,22 @@
+
+# System
+.DS_Store
+Thumbs.db
+
+# Node (if added later)
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local/Temp
+dist/
+build/
+.env
+.brain/
+.gemini/
