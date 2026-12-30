@@ -1,60 +1,63 @@
-// Everything the game remembers, kept in this browser. Storage can be full,
-// blocked or out of date, and the game has to carry on regardless.
-const PREFIX = 'squarez2.'
+// Saves, in this browser. Storage can be missing, full or full of nonsense.
+import { newGame } from './engine.js'
 
-export function load(key, fallback) {
+const KEY = 'squarez3'
+
+function read(text) {
+  const data = JSON.parse(text)
+  if (data?.game?.version !== 1 || typeof data.game.run?.dust !== 'number') return null
+  // Fill in anything added since the save was made.
+  const fresh = newGame()
+  const { game } = data
+  return {
+    at: Number(data.at) || Date.now(),
+    game: {
+      ...fresh, ...game,
+      run: { ...fresh.run, ...game.run },
+      perks: { ...fresh.perks, ...game.perks },
+      auto: { ...fresh.auto, ...game.auto },
+      all: { ...fresh.all, ...game.all },
+    },
+  }
+}
+
+export function loadGame() {
   try {
-    const value = JSON.parse(localStorage.getItem(PREFIX + key))
-    return value ?? fallback
+    return read(localStorage.getItem(KEY))
   } catch {
-    return fallback
+    return null
   }
 }
-
-export function save(key, value) {
+export function saveGame(game) {
   try {
-    if (value === null) localStorage.removeItem(PREFIX + key)
-    else localStorage.setItem(PREFIX + key, JSON.stringify(value))
+    localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), game }))
+    return true
   } catch {
-    // Nothing to be done; the game still works for this visit.
+    return false
   }
 }
 
-export const loadGame = (mode) => {
-  const game = load(`game-${mode}`, null)
-  return game?.version === 1 && Array.isArray(game.floor) ? game : null
+export const exportSave = (game) => btoa(JSON.stringify({ at: Date.now(), game }))
+export function importSave(text) {
+  try {
+    return read(atob(text.trim()))
+  } catch {
+    return null
+  }
 }
 
-const NO_RECORDS = { nights: 0, wins: 0, best: 0, furthest: 0, bestCall: 0, squares: 0, daily: {} }
-export const loadRecords = () => ({ ...NO_RECORDS, ...load('records', {}) })
-
-export const dayKey = (date = new Date()) =>
-  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
-
-const daySeed = /^daily-(.+)$/
-
-// Adds a finished night. A night that carries on into the encore has already
-// been counted once, so `again` only raises the bests.
-export function record(records, game, again = false) {
-  const danced = dancesCleared(game)
-  const next = {
-    ...records,
-    nights: records.nights + (again ? 0 : 1),
-    wins: records.wins + (!again && game.phase === 'won' ? 1 : 0),
-    best: Math.max(records.best, game.total),
-    furthest: Math.max(records.furthest, danced),
-    bestCall: Math.max(records.bestCall, game.stats.bestCall),
-    squares: records.squares + game.stats.squares - (again ? (game.countedSquares ?? 0) : 0),
-    daily: { ...records.daily },
+const DEFAULTS = { sound: true, music: false, shouts: true, shake: true, palette: 'plum' }
+export function loadSettings() {
+  try {
+    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(`${KEY}.settings`)) }
+  } catch {
+    return DEFAULTS
   }
-  const day = game.mode === 'daily' && daySeed.exec(game.seed)?.[1]
-  if (day) {
-    const before = next.daily[day]
-    if (!before || game.total > before.total) next.daily[day] = { total: game.total, dances: danced }
-    for (const old of Object.keys(next.daily).sort().slice(0, -60)) delete next.daily[old]
-  }
-  return next
 }
-
-// Dances cleared: all of them after a win, otherwise all but the last one tried.
-export const dancesCleared = (game) => (game.phase === 'won' || game.phase === 'interval' ? game.dance : game.dance - 1)
+export function saveSettings(settings) {
+  try {
+    localStorage.setItem(`${KEY}.settings`, JSON.stringify(settings))
+  } catch {
+    // The settings still apply for this visit.
+  }
+}
